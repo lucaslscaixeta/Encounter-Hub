@@ -138,6 +138,30 @@ function Dashboard({ user, onUserUpdate, onLogout, onAccountDeleted, onOpenPriva
   );
 }
 
+// Mensagens da tela de confirmação, pelo resultado que o backend envia.
+const EMAIL_VERIFICATION_RESULTS = {
+  confirmado: {
+    ok: true,
+    title: "E-mail confirmado!",
+    text: "Sua conta está ativada. Agora é só entrar com seu e-mail e senha.",
+  },
+  "ja-confirmado": {
+    ok: true,
+    title: "E-mail já confirmado",
+    text: "Esta conta já estava ativada. Você pode entrar normalmente.",
+  },
+  expirado: {
+    ok: false,
+    title: "Link expirado",
+    text: "Este link de confirmação venceu (ele vale por 24 horas). Cadastros não confirmados são apagados em até 7 dias; depois disso, você pode se cadastrar de novo com o mesmo e-mail.",
+  },
+  invalido: {
+    ok: false,
+    title: "Link inválido",
+    text: "Este link não é válido ou já foi usado. Se você já confirmou seu e-mail, é só entrar.",
+  },
+};
+
 
 function App() {
   const [user, setUser] = React.useState(null);
@@ -163,6 +187,8 @@ function App() {
   const [resetMessage, setResetMessage] = React.useState("");
   const [isResettingPassword, setIsResettingPassword] = React.useState(false);
   const [resetCompleted, setResetCompleted] = React.useState(false);
+  // Resultado do link de confirmação de e-mail (o backend redireciona para cá).
+  const [emailVerification, setEmailVerification] = React.useState(() => new URLSearchParams(window.location.search).get("email_verificado") || "");
   const [acceptPrivacy, setAcceptPrivacy] = React.useState(false);
   const [showPrivacy, setShowPrivacy] = React.useState(false);
   const openPrivacy = React.useCallback(() => setShowPrivacy(true), []);
@@ -343,6 +369,7 @@ function handleBackToLogin() {
   setNewPassword("");
   setConfirmNewPassword("");
   setForgotEmail("");
+  setEmailVerification("");
 
   window.history.replaceState({}, "", window.location.pathname);
 }
@@ -412,6 +439,31 @@ function handleBackToLogin() {
     </>
   );
 }
+  if (emailVerification) {
+    const verification = EMAIL_VERIFICATION_RESULTS[emailVerification] || EMAIL_VERIFICATION_RESULTS.invalido;
+
+    return (
+      <main className="login-page verify-page">
+        <section className="verify-card" aria-live="polite">
+          <span
+            className={`verify-icon ${verification.ok ? "is-ok" : "is-error"}`}
+            aria-hidden="true"
+          >
+            {verification.ok ? "✓" : "!"}
+          </span>
+          <h1>{verification.title}</h1>
+          <p>{verification.text}</p>
+          <button className="verify-button" type="button" onClick={handleBackToLogin}>
+            Ir para o login
+          </button>
+        </section>
+
+        <SiteFooter onOpenPrivacy={openPrivacy} />
+        {privacyModal}
+      </main>
+    );
+  }
+
   if (showResetPassword) {
   return (
     <main className="login-page">
