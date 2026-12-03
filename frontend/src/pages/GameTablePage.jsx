@@ -37,6 +37,9 @@ function GameTablePage({ campaignId, currentUser, onBack }) {
   // Resumo das fichas da campanha (PV só das que o usuário pode ver).
   const [characters, setCharacters] = React.useState([]);
   const [openSheetId, setOpenSheetId] = React.useState(null);
+  const [showCreateCharacter, setShowCreateCharacter] = React.useState(false);
+  const [newCharacterName, setNewCharacterName] = React.useState("");
+  const [characterMessage, setCharacterMessage] = React.useState("");
   const socketRef = React.useRef(null);
 
   const loadTable = React.useCallback(async () => {
@@ -207,6 +210,32 @@ function GameTablePage({ campaignId, currentUser, onBack }) {
     });
 
     replaceToken(data.token);
+  }
+
+  // Cria a ficha pela mesa e já abre para preencher.
+  async function handleCreateCharacter(event) {
+    event.preventDefault();
+    setCharacterMessage("");
+
+    try {
+      const data = await apiRequest(`/api/campaigns/${campaignId}/characters`, {
+        method: "POST",
+        body: { name: newCharacterName },
+      });
+      const { data: _sheet, can_edit: _canEdit, ...summary } = data.character;
+
+      // O evento "personagem:atualizado" também pode trazer a ficha antes.
+      setCharacters((current) =>
+        current.some((item) => item.id === summary.id)
+          ? current
+          : [...current, summary]
+      );
+      setNewCharacterName("");
+      setShowCreateCharacter(false);
+      setOpenSheetId(summary.id);
+    } catch (error) {
+      setCharacterMessage(error.message);
+    }
   }
 
   // Coloca o personagem no mapa como token vinculado à ficha.
@@ -427,11 +456,56 @@ function GameTablePage({ campaignId, currentUser, onBack }) {
 
           {activeTab === "characters" && (
             <div className="side-section">
-              {myCharacters.length === 0 && (
+              {showCreateCharacter ? (
+                <form className="panel-form compact" onSubmit={handleCreateCharacter}>
+                  <label>
+                    {isGameMaster ? "Nome do personagem ou NPC" : "Nome do personagem"}
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={newCharacterName}
+                      onChange={(event) => setNewCharacterName(event.target.value)}
+                      autoFocus
+                      required
+                    />
+                  </label>
+                  <div className="form-actions">
+                    <button className="create-campaign-button" type="submit">
+                      Criar e abrir ficha
+                    </button>
+                    <button
+                      className="text-button"
+                      type="button"
+                      onClick={() => {
+                        setShowCreateCharacter(false);
+                        setCharacterMessage("");
+                      }}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button
+                  className="create-campaign-button"
+                  type="button"
+                  onClick={() => setShowCreateCharacter(true)}
+                >
+                  Criar ficha
+                </button>
+              )}
+
+              {characterMessage && (
+                <p className="form-message" role="alert">
+                  {characterMessage}
+                </p>
+              )}
+
+              {myCharacters.length === 0 && !showCreateCharacter && (
                 <p className="muted">
                   {isGameMaster
-                    ? "Nenhuma ficha nesta campanha."
-                    : "Você ainda não tem ficha nesta campanha. Crie na página da campanha."}
+                    ? "Nenhuma ficha nesta campanha. Crie fichas de NPCs aqui; os jogadores criam as suas."
+                    : "Você ainda não tem ficha nesta campanha. Crie a sua de D&D 5e."}
                 </p>
               )}
 

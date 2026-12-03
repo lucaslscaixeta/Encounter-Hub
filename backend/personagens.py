@@ -484,6 +484,9 @@ def create_character(campaign_id):
             (campaign_id, g.user["id"], name, Jsonb(sheet))
         ).fetchone()
 
+    # Quem está na mesa vê a ficha nova sem recarregar a página.
+    broadcast_character(row)
+
     return jsonify({
         "message": "Personagem criado!",
         "character": serialize_character(row, True)
