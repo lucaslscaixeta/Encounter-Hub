@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlencode
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, redirect, request
 from psycopg.errors import UniqueViolation
 from werkzeug.security import check_password_hash, generate_password_hash
 from banco import get_connection
@@ -236,14 +236,28 @@ def register():
     }), 201
 
 
+def verification_response(result, status_code, payload):
+    """Responde à confirmação de e-mail.
+
+    Quem abre o link do e-mail no navegador é levado para a tela de
+    confirmação do site (?email_verificado=<result>); as demais chamadas
+    recebem JSON.
+    """
+    if "text/html" in request.headers.get("Accept", ""):
+        query = urlencode({"email_verificado": result})
+        return redirect(f"{FRONTEND_URL}/?{query}", code=302)
+
+    return jsonify(payload), status_code
+
+
 @auth_bp.route("/api/verify-email", methods=["GET"])
 def verify_email():
     token = request.args.get("token", "").strip()
 
     if not token:
-        return jsonify({
+        return verification_response("invalido", 400, {
             "error": "Token de confirmação não informado."
-        }), 400
+        })
 
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -258,14 +272,14 @@ def verify_email():
         ).fetchone()
 
         if user is None:
-            return jsonify({
+            return verification_response("invalido", 400, {
                 "error": "Link de confirmação inválido ou já utilizado."
-            }), 400
+            })
 
         if user["email_verified"]:
-            return jsonify({
+            return verification_response("ja-confirmado", 200, {
                 "message": "Este e-mail já foi confirmado."
-            }), 200
+            })
 
         expires_at = datetime.fromisoformat(
             user["verification_expires_at"]
@@ -275,9 +289,9 @@ def verify_email():
             expires_at = expires_at.replace(tzinfo=timezone.utc)
 
         if datetime.now(timezone.utc) >= expires_at:
-            return jsonify({
+            return verification_response("expirado", 400, {
                 "error": "Este link expirou. Solicite um novo."
-            }), 400
+            })
 
         connection.execute(
             """
@@ -290,9 +304,9 @@ def verify_email():
             (user["id"],)
         )
 
-    return jsonify({
+    return verification_response("confirmado", 200, {
         "message": "E-mail confirmado com sucesso! Sua conta está ativada."
-    }), 200
+    })
 
 
 @auth_bp.route("/api/login", methods=["POST"])
